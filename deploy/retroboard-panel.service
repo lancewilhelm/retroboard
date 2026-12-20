@@ -1,0 +1,17 @@
+[Unit]
+Description=RetroBoard output to the LED panel
+After=retroboard.service
+
+[Service]
+# The panel driver needs root to reach the GPIO pins. The apps run in retroboard.service, without root.
+User=root
+ExecStart=/opt/retroboard/bin/python -m retroboard.panel
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

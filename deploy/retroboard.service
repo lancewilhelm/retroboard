@@ -1,0 +1,20 @@
+[Unit]
+Description=RetroBoard apps and web page
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=retroboard
+Group=retroboard
+StateDirectory=retroboard
+ExecStart=/opt/retroboard/bin/retroboard --apps /var/lib/retroboard/apps --state /var/lib/retroboard/state.json
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

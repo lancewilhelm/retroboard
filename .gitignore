@@ -175,3 +175,6 @@ coverage.xml
 # Profiling data
 *.prof
 *.lprof
+
+# The web page, built from web/
+retroboard/web/
