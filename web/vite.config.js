@@ -1,22 +1,9 @@
-import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
+import { defineConfig } from "vite";
 
-// https://vitejs.dev/config/
 export default defineConfig({
-    plugins: [vue()],
-    server: {
-        port: 3000,
-        proxy: {
-            // Proxy both HTTP API and WebSocket connections
-            "/api": {
-                target: "http://localhost:5000",
-                changeOrigin: true,
-            },
-            "/socket.io": {
-                target: "http://localhost:5000",
-                changeOrigin: true,
-                ws: true,
-            },
-        },
-    },
+  plugins: [vue()],
+  // The server reads the page from inside the Python package.
+  build: { outDir: "../retroboard/web", emptyOutDir: true },
+  server: { proxy: { "/api": "http://localhost:8765" } },
 });

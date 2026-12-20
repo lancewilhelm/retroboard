@@ -1,257 +1,97 @@
-# Application System Documentation
+# Making an app
 
-## Overview
+An app is one Python file. Start from a working one:
 
-The Matrix Application Server features an automatic app discovery system. Apps are organized in folders with their own README files, making it easy for anyone to create and share applications.
-
-## New Structure
-
-```
-apps/
-├── base.py              # MatrixApplication base class
-├── __init__.py          # Auto-discovery logic
-├── README.md            # Guide for creating apps
-│
-├── clock/               # Clock app
-│   ├── __init__.py
-│   ├── app.py          # ClockApp implementation
-│   └── README.md       # Clock-specific docs
-│
-├── scroll_text/         # Scrolling text app
-│   ├── __init__.py
-│   ├── app.py          # ScrollTextApp implementation
-│   └── README.md       # Scroll text docs
-│
-└── stars/               # Stars animation
-    ├── __init__.py
-    ├── app.py          # StarsApp implementation
-    └── README.md       # Stars docs
+```sh
+uv run retroboard new my_app
 ```
 
-## Key Features
+The command prints where the file is. Keep `uv run retroboard` running, open http://localhost:8765, and choose your app. **Each time you save the file, the board shows the new version.** If you make a mistake, the page shows the error with its line number, and the last working version stays on the board.
 
-### 1. Auto-Discovery
-
-Apps are automatically discovered at startup:
-- Scans all folders in `apps/`
-- Imports MatrixApplication subclasses
-- Registers using folder name
-- **No manual registration needed!**
-
-### 2. Self-Documenting
-
-Each app has its own README with:
-- Configuration options
-- Usage examples
-- How it works explanation
-
-### 3. Easy to Extend
-
-Adding a new app is simple:
-1. Create folder: `apps/myapp/`
-2. Add app code: `apps/myapp/app.py`
-3. Restart server
-4. Done!
-
-## How Auto-Discovery Works
+## A complete app
 
 ```python
-# From apps/__init__.py
-def discover_apps():
-    """Scan apps/ for MatrixApplication subclasses."""
-    apps = {}
-    for folder in os.listdir('apps/'):
-        if is_directory(folder) and not folder.startswith('_'):
-            module = import_module(f'apps.{folder}')
-            for cls in module:
-                if is_subclass(cls, MatrixApplication):
-                    apps[folder] = cls
-    return apps
+from retroboard import App, Color, Number
+
+
+class Bounce(App):
+    """A ball that moves from side to side."""
+
+    fps = 30
+
+    size = Number(3, min=1, max=10)
+    color = Color("#ffd246")
+
+    def draw(self, canvas, t):
+        room = canvas.width - 2 * self.size
+        x = abs(t * 40 % (2 * room) - room) + self.size
+        canvas.circle(x, canvas.height // 2, self.size, self.color)
 ```
 
-The system:
-1. Scans directories in `apps/`
-2. Skips private folders (starting with `_`)
-3. Imports each folder as a module
-4. Finds MatrixApplication subclasses
-5. Maps folder name → app class
+- **`draw(canvas, t)`** draws one frame. The canvas is always empty at first, and `t` is the number of seconds since the app appeared. Do not sleep or loop in it, because the board calls it `fps` times per second (10 unless you change it, and at most 60).
+- **The settings** become a form on the web page. The board checks each value before your app sees it, so `self.size` is always a number from 1 to 10.
+- **The first line of the docstring** is the description on the web page. The file name becomes the title, unless you set `title = "..."`.
+- **`start()`** is optional. Use it to prepare state, such as `self.position = 0`. It runs each time the app appears.
 
-## Creating a New App
+## Settings
 
-### Minimal Example
+| Setting | Value in the app |
+|---|---|
+| `Text("Hello", max_length=200)` | a string |
+| `Number(3, min=1, max=10, step=1, unit="LEDs")` | a whole number, or a decimal one if the default or the step is decimal |
+| `Toggle(True)` | `True` or `False` |
+| `Choice("left", ["left", "right"])`, or `{"left": "Left side", ...}` to give labels | a string |
+| `Color("#ffd246")` | a color that every drawing method accepts |
 
-**Create `apps/demo/app.py`:**
+All of them accept `label="..."` and `help="..."`.
+
+## Drawing
+
+Column 0, row 0 is the top left LED. Colors are `"#ff8800"` or `(255, 136, 0)`. Use `canvas.width` and `canvas.height` (64 and 32 on the usual panel) instead of fixed numbers where you can.
+
+| Method | What it does |
+|---|---|
+| `text(text, x, y, color, font="5x7", align="left")` | Draws a line of text. `y` is the top row of the capitals. Without `x` or `y`, the text is centered in that direction. `align` can also be `"right"` or `"center"`. |
+| `scroll(text, t, y, color, font="5x7", speed=30)` | The same, but text that does not fit moves to the left. |
+| `text_width(text, font)` | Returns the number of columns that a text takes. |
+| `pixel(x, y, color)`, `line(x1, y1, x2, y2, color)` | |
+| `rect(x, y, width, height, color, filled=True)`, `circle(x, y, radius, color, filled=True)` | |
+| `fill(color)` | Colors the whole board. |
+| `image(picture, x, y)` | Draws a Pillow image. |
+
+For anything else, `canvas.bitmap` is the Pillow image itself. Good fonts to start with are `tom-thumb` (tiny), `5x7`, `7x13B`, `9x15B` and `10x20`. `from retroboard import FONTS` lists all of them.
+
+## Data from the internet
+
+Set `refresh` and add `fetch`. The board calls it in the background, so a slow site never stops the display.
+
 ```python
-from apps.base import MatrixApplication
-import time
+from retroboard import App, Text, get_json
 
-class DemoApp(MatrixApplication):
-    def setup(self):
-        self.canvas = self.driver.create_frame_canvas()
-        self.x = 0
 
-    def loop(self):
-        self.canvas.clear()
-        self.canvas.set_pixel(self.x, 10, 255, 0, 0)
-        self.canvas = self.driver.update(self.canvas)
-        self.x = (self.x + 1) % self.driver.get_width()
-        time.sleep(0.05)
+class Stars(App):
+    """How many stars a GitHub project has."""
+
+    refresh = 600  # seconds
+
+    project = Text("python/cpython")
+
+    def fetch(self):
+        return get_json(f"https://api.github.com/repos/{self.project}")["stargazers_count"]
+
+    def draw(self, canvas, t):
+        canvas.text(f"{self.data:,}", font="7x13B")
 ```
 
-**Restart server:**
-```bash
-python3 server.py
-# App "demo" is now available!
-```
+- What `fetch` returns becomes `self.data`. The board shows "Loading" until then, so `draw` can rely on it.
+- If a later fetch fails, the app keeps drawing the last data and the page shows the problem. The board tries again within a minute.
+- If the user changes a setting that `fetch` reads, the old data is dropped and `fetch` runs again at once.
+- To explain a problem to the user, raise `OSError("There is no such project")`.
 
-**Use it:**
-```bash
-curl -X POST http://localhost:5000/api/switch \
-  -d '{"app": "demo"}'
-```
+## Pictures and larger apps
 
-### With Documentation
+An app can also be a folder: `my_app/__init__.py`, with other files next to it. Use `Path(__file__).parent / "ball.png"` to find them, and `from .parts import ...` to import them. To share an app, give someone the file or the folder.
 
-**Create `apps/demo/__init__.py`:**
-```python
-"""Demo application."""
-from .app import DemoApp
-__all__ = ['DemoApp']
-```
+An app is a normal program with access to the network and to the files of the account that runs the board. Read an app from someone else before you install it.
 
-**Create `apps/demo/README.md`:**
-```markdown
-# Demo App
-
-Simple demo application.
-
-## Configuration
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `speed` | number | `1` | Movement speed |
-```
-
-## Benefits
-
-### For Developers
-
-- **Easy to Create**: Just implement `setup()` and `loop()`
-- **Auto-Registered**: No manual registration code
-- **Self-Contained**: Each app in its own folder
-- **Well-Documented**: README right next to code
-
-### For Users
-
-- **Easy to Install**: Drop folder in `apps/`, restart
-- **Easy to Configure**: Each app has README with options
-- **Easy to Remove**: Just delete the folder
-- **Easy to Share**: Zip folder, send to friend
-
-### For Maintainers
-
-- **Clean Organization**: One folder per app
-- **No Central Registry**: No `__init__.py` to update
-- **Extensible**: Anyone can add apps
-- **Backward Compatible**: Old imports still work
-
-## Examples
-
-### Clock App
-
-```
-apps/clock/
-├── __init__.py          # Exports ClockApp
-├── app.py               # Implementation
-└── README.md            # Config: font, color
-```
-
-Usage:
-```bash
-curl -X POST http://localhost:5000/api/switch \
-  -H "Content-Type: application/json" \
-  -d '{"app": "clock", "config": {"color": [255, 0, 0]}}'
-```
-
-### Scroll Text App
-
-```
-apps/scroll_text/
-├── __init__.py          # Exports ScrollTextApp
-├── app.py               # Implementation
-└── README.md            # Config: text, speed, color, fps
-```
-
-Usage:
-```bash
-curl -X POST http://localhost:5000/api/switch \
-  -H "Content-Type: application/json" \
-  -d '{"app": "scroll_text", "config": {"text": "Hello!", "speed": 2}}'
-```
-
-## Best Practices
-
-### Folder Naming
-- Use lowercase with underscores
-- Keep names short and descriptive
-- Folder name becomes API name
-
-### File Organization
-```
-apps/myapp/
-├── __init__.py     # Required: exports app class
-├── app.py          # Recommended: main code
-├── README.md       # Recommended: documentation
-└── utils.py        # Optional: helper code
-```
-
-### Documentation
-- **README.md**: Always include configuration table
-- **Examples**: Show common use cases
-- **How It Works**: Brief explanation
-
-### Code Style
-- Inherit from `MatrixApplication`
-- Implement `setup()`, `loop()`, optionally `cleanup()`
-- Use `self.config` for configuration
-- Override `update_config()` for live updates
-
-## Migration from Old Structure
-
-Old structure (manual registration):
-```python
-# apps/__init__.py
-from .clock import ClockApp
-from .scroll_text import ScrollTextApp
-
-# server.py
-manager.register_app('clock', ClockApp)
-manager.register_app('scroll_text', ScrollTextApp)
-```
-
-New structure (auto-discovery):
-```python
-# server.py
-apps = discover_apps()  # Automatic!
-for name, cls in apps.items():
-    manager.register_app(name, cls)
-```
-
-## Future Enhancements
-
-The system is designed to support:
-- **App Metadata**: Version, author, description
-- **Dependencies**: Declare required packages
-- **Thumbnails**: Preview images
-- **Categories**: Group related apps
-- **App Store**: Browse and install from web
-
-## Summary
-
-✅ **Apps in folders** - Clean organization
-✅ **Auto-discovery** - No manual registration
-✅ **Self-documenting** - README per app
-✅ **Easy to extend** - Drop in folder, restart
-✅ **Backward compatible** - Old code still works
-
-The system is lean, simple, and ready for community contributions!
+The [built-in apps](../retroboard/apps) are short and make good examples. An app of yours with the same file name replaces the built-in one. If your app needs a Python package that RetroBoard does not include, install it in the same environment.
