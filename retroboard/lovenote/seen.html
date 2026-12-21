@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Love notes">
+<title>Love notes</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♥</text></svg>">
+<style>
+  :root { color-scheme: dark; --pink: #ff80b0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; background: radial-gradient(circle at 50% 0%, #3a1830, #140d16 60%) fixed; color: #fbeff6;
+         font: 17px/1.45 system-ui, -apple-system, sans-serif; }
+  main { width: min(440px, 100%); margin: 0 auto; padding: 32px 18px 48px; display: grid; gap: 28px; }
+  #now { display: grid; gap: 18px; text-align: center; min-height: 40dvh; align-content: center; }
+  h1 { margin: 0; font-size: 24px; font-weight: 600; } h2 { margin: 0; font-size: 18px; font-weight: 600; }
+  .panel { background: #050607; border: 1px solid #2a2f33; border-radius: 14px; padding: 10px; box-shadow: 0 10px 40px #0008; }
+  .screen { width: 100%; aspect-ratio: 2 / 1; display: grid; place-items: center; color: #c9b3c2; font-size: 14px; }
+  button { font: inherit; border-radius: 999px; cursor: pointer; }
+  button.big { font-size: 20px; font-weight: 600; border: 0; padding: 16px 28px; background: var(--pink); color: #2a0b18; width: 100%; }
+  button.soft { font-size: 15px; border: 1px solid #5a3a50; background: #2a1a26; color: inherit; padding: 8px 14px; }
+  button:disabled { opacity: .55; cursor: default; }
+  .heart { font-size: 64px; color: var(--pink); line-height: 1; animation: beat 1.4s ease-in-out infinite; }
+  @keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.15); } 30% { transform: scale(1); } 45% { transform: scale(1.1); } }
+  @media (prefers-reduced-motion: reduce) { .heart { animation: none; } }
+  .small { color: #c9b3c2; font-size: 15px; } .error { color: #ff9a9a; font-size: 15px; }
+  #earlier { display: grid; gap: 14px; } #earlier[hidden] { display: none; }
+  .note { display: grid; gap: 8px; background: #1f141c; border: 1px solid #3a2634; border-radius: 16px; padding: 12px; }
+  .note .panel { padding: 8px; box-shadow: none; border-radius: 10px; }
+  .note .meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .note p { margin: 0; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <section id="now" aria-live="polite"><p class="small">Loading…</p></section>
+  <section id="earlier" hidden aria-labelledby="earlier-title">
+    <h2 id="earlier-title">Earlier notes</h2>
+    <div id="list"></div>
+  </section>
+</main>
+<script src="led.js"></script>
+<script>
+const HEADERS = { "X-Lovenote": "1" };
+const $ = (id) => document.getElementById(id);
+let shown, thanks = false, historyKey = null, waiting = false;
+
+const when = (seconds) => new Date(seconds * 1000).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+function renderNow(current) {
+  const id = current ? `${current.id}:${current.again ? 1 : 0}` : null;
+  if (thanks || id === shown) return;
+  shown = id;
+  const now = $("now");
+  if (!current) {
+    now.innerHTML = '<div class="heart" aria-hidden="true">♥</div><h1>No new notes</h1><p class="small">When a new one arrives, it shows on the panel and here.</p>';
+    return;
+  }
+  now.innerHTML = `<h1>${current.again ? "An earlier note" : "You have a love note"}</h1>
+    <div class="panel"><div class="screen" id="now-screen"></div></div>
+    ${current.text ? '<p id="text" style="margin: 0"></p>' : ""}
+    <button class="big" id="done">${current.again ? "Done" : "I saw it ♥"}</button><div id="problem" class="error" role="status"></div>`;
+  if (current.text) $("text").textContent = current.text;
+  Led.lazy($("now-screen"), `api/notes/${current.id}.frames`, current.text ? `The note: ${current.text}` : "The note on the panel");
+  $("done").onclick = async (event) => {
+    event.target.disabled = true;
+    const response = await fetch("api/seen", { method: "POST", headers: HEADERS });
+    if (!response.ok) {
+      $("problem").textContent = (await response.json()).error;
+      event.target.disabled = false;
+      return;
+    }
+    if (current.again) { refresh(); return; }
+    thanks = true;
+    now.innerHTML = '<div class="heart" aria-hidden="true">♥</div><h1>Seen</h1><p class="small">The note is off the panel, and the sender can see that you read it.</p>';
+    setTimeout(() => { thanks = false; shown = undefined; refresh(); }, 4000);
+  };
+}
+
+function renderEarlier(history, current) {
+  waiting = Boolean(current && !current.again);
+  const key = JSON.stringify([history.map((n) => n.id), waiting]);
+  if (key === historyKey) return;
+  historyKey = key;
+  $("earlier").hidden = !history.length;
+  const list = $("list");
+  list.innerHTML = "";
+  for (const note of history) {
+    const card = document.createElement("article");
+    card.className = "note";
+    card.innerHTML = `<div class="panel"><div class="screen"></div></div>
+      <p></p><div class="meta"><span class="small"></span><button class="soft">Show on the panel</button></div>`;
+    if (note.picture) Led.lazy(card.querySelector(".screen"), `api/notes/${note.id}.frames`, note.text ? `Note: ${note.text}` : "Earlier note");
+    else card.querySelector(".panel").remove();
+    card.querySelector("p").textContent = note.text;
+    if (!note.text) card.querySelector("p").remove();
+    card.querySelector(".small").textContent = when(note.sent_at);
+    const button = card.querySelector("button");
+    button.disabled = waiting || !note.picture;
+    button.title = !note.picture ? "This note's picture was not kept" : waiting ? "Mark the new note seen first" : "";
+    button.onclick = async () => {
+      button.disabled = true;
+      const response = await fetch(`api/notes/${note.id}/again`, { method: "POST", headers: HEADERS });
+      if (!response.ok) { alert((await response.json()).error); button.disabled = false; return; }
+      await refresh();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    list.append(card);
+  }
+}
+
+async function refresh() {
+  try {
+    const { current, history } = await (await fetch("api/notes")).json();
+    renderNow(current);
+    renderEarlier(history, current);
+  } catch { /* Try again on the next tick. */ }
+}
+refresh(); setInterval(refresh, 20000);
+</script>
+</body>
+</html>

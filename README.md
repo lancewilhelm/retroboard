@@ -41,6 +41,10 @@ The settings become a form on the web page, and the board shows your changes eac
 
 See [Running on a Raspberry Pi](docs/PI.md). This has not been tested on a real Pi yet.
 
+## Love notes for a Tronbyt panel
+
+`retroboard-lovenote` sends messages, photos, and designs to a [Tronbyt](https://github.com/tronbyt/server) panel and keeps each one up until it is marked seen. See [Love notes](docs/LOVENOTE.md).
+
 ## How it works
 
 ```text

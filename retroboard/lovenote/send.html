@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Love note</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♥</text></svg>">
+<style>
+  :root { color-scheme: dark; --pink: #ff80b0; --bg: #17121a; --card: #231b27; --line: #3a2e40; --dim: #b8a8bf; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: #f6eef8; font: 16px/1.45 system-ui, -apple-system, sans-serif; }
+  main { max-width: 460px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+  .card, ul, #note-form, #design-form { grid-template-columns: minmax(0, 1fr); }
+  h1 { margin: 4px 0 0; font-size: 22px; } h1 span { color: var(--pink); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 12px; }
+  .panel { position: relative; background: #050607; border: 1px solid #2a2f33; border-radius: 10px; padding: 8px; }
+  .screen { width: 100%; aspect-ratio: 2 / 1; }
+  .panel .empty { position: absolute; inset: 0; display: grid; place-items: center; color: #a898ae; font-size: 14px;
+                  text-shadow: 0 0 6px #000, 0 0 12px #000; pointer-events: none; }
+  .panel .empty[hidden] { display: none; }
+  textarea { width: 100%; min-height: 88px; resize: vertical; background: #120e14; color: inherit; border: 1px solid var(--line);
+             border-radius: 10px; padding: 10px; font: inherit; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+  .swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--bg) inset; }
+  button { font: inherit; border-radius: 10px; border: 1px solid var(--line); background: #2e2433; color: inherit; padding: 9px 14px; cursor: pointer; }
+  button.primary { background: var(--pink); border-color: var(--pink); color: #2a0b18; font-weight: 600; padding: 12px; width: 100%; }
+  button:disabled { opacity: .5; cursor: default; }
+  .seg button[aria-pressed="true"] { background: #4a3852; border-color: #7d6388; }
+  .small { color: var(--dim); font-size: 14px; } .error { color: #ff8a8a; font-size: 14px; } .ok { color: #8affb0; font-size: 14px; }
+  label.file { display: inline-block; } label.file input { display: none; }
+  .pick { display: inline-block; border-radius: 10px; border: 1px solid var(--line); background: #2e2433; padding: 9px 14px; cursor: pointer; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-top: 1px solid var(--line); padding-top: 8px; }
+  li .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; } li .when { color: var(--dim); white-space: nowrap; }
+  .count { text-align: right; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #120e14; padding: 4px; border-radius: 12px; }
+  .tabs button { border: 0; background: transparent; padding: 8px; } .tabs button[aria-selected="true"] { background: #4a3852; font-weight: 600; }
+  .stage { position: sticky; top: 8px; z-index: 5; box-shadow: 0 6px 18px #000a; background: #050607; border: 1px solid #2a2f33; border-radius: 10px; padding: 8px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .stage .frame { position: relative; width: 100%; aspect-ratio: 2 / 1; }
+  .stage .led, .stage .boxes { position: absolute; inset: 0; } .stage .boxes { pointer-events: none; }
+  .stage .box { position: absolute; outline: 1px dashed #ffffff55; pointer-events: none; }
+  .stage .box.on { outline: 2px solid #ffd2e6; box-shadow: 0 0 0 9999px #00000018; }
+  .stage .hint { position: absolute; inset: 0; display: grid; place-items: center; color: #a898ae; text-shadow: 0 0 6px #000, 0 0 12px #000; font-size: 14px; text-align: center; padding: 8px; }
+  .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .tools button { padding: 8px 6px; font-size: 14px; }
+  .inspector { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .field { display: grid; gap: 4px; font-size: 14px; color: var(--dim); }
+  select, input[type=number], input[type=text] { font: inherit; color: inherit; background: #120e14; border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; width: 100%; }
+  input[type=color] { width: 36px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; }
+  .pad { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; } .pad button { padding: 6px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .icons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .icons button { display: grid; place-items: center; padding: 6px; }
+  .icons button[aria-pressed="true"] { background: #4a3852; border-color: #7d6388; } .icons canvas { image-rendering: pixelated; width: 36px; height: 36px; }
+  .layers li { align-items: center; cursor: pointer; } .layers li.on .what { color: var(--pink); font-weight: 600; }
+  .layers { gap: 0; } .layers li { padding: 6px 0; }
+  .wide { width: 100%; }
+</style>
+</head>
+<body>
+<main>
+  <h1><span>♥</span> Love note</h1>
+
+  <section class="card" aria-labelledby="now-title">
+    <strong id="now-title">On the panel</strong>
+    <div class="panel" id="now-panel"><div class="screen"></div><div class="empty">Nothing right now</div></div>
+    <div class="row" style="justify-content: space-between">
+      <span class="small" id="now-status">Loading…</span>
+      <button id="clear" hidden>Take it down</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="new-title">
+    <strong id="new-title">New note</strong>
+    <div class="tabs" role="tablist" aria-label="Kind of note">
+      <button role="tab" id="tab-note" aria-selected="true" aria-controls="note-form">Message</button>
+      <button role="tab" id="tab-design" aria-selected="false" aria-controls="design-form">Design</button>
+    </div>
+    <div id="note-form" role="tabpanel" aria-labelledby="tab-note" style="display: grid; gap: 12px">
+    <textarea id="text" maxlength="280" placeholder="Write something sweet… ♥ and ❤️ show as hearts"></textarea>
+    <div class="small count"><span id="chars">0</span> / 280</div>
+    <div class="row" id="colors" role="group" aria-label="Text color"></div>
+    <div class="row">
+      <label class="file"><input type="file" id="photo" accept="image/*"><span role="button" class="pick">Add a photo</span></label>
+      <button id="remove-photo" hidden>Remove photo</button>
+    </div>
+    <div class="row seg" id="fit-row" hidden role="group" aria-label="Photo fit">
+      <button data-fit="fill" aria-pressed="true">Fill the panel</button>
+      <button data-fit="whole" aria-pressed="false">Whole photo</button>
+    </div>
+    <div class="panel" id="preview"><div class="screen"></div><div class="empty">Preview</div></div>
+    <div id="preview-note" class="small" hidden></div>
+    <button class="primary" id="send">Send to the panel</button>
+    </div>
+    <div id="design-form" role="tabpanel" aria-labelledby="tab-design" hidden style="gap: 12px">
+      <div class="stage" id="stage"><div class="frame" id="frame"><div class="hint">Add text, an icon, a photo or a shape below.<br>Drag things on the panel to move them.</div></div></div>
+      <div id="design-note" class="small" hidden></div>
+      <div class="tools" role="group" aria-label="Add to the design">
+        <button data-add="text">+ Text</button><button data-add="icon">+ Icon</button><button data-add="photo">+ Photo</button>
+        <button data-add="line">+ Line</button><button data-add="rect">+ Box</button><button data-add="border">+ Border</button>
+      </div>
+      <input type="file" id="design-photo" accept="image/*" hidden>
+      <div class="inspector" id="inspector" hidden></div>
+      <div id="layers-wrap" hidden><div class="small">Layers, front first</div><ul class="layers" id="layers"></ul></div>
+      <button class="primary" id="design-send">Send design to the panel</button>
+      <div class="row">
+        <button id="design-save">Save design</button>
+        <button id="design-new">Start over</button>
+      </div>
+      <div id="saved-wrap" hidden><div class="small">Saved designs</div><ul id="saved"></ul></div>
+    </div>
+    <div id="message" role="status"></div>
+  </section>
+
+  <section class="card" aria-labelledby="history-title">
+    <strong id="history-title">Earlier notes</strong>
+    <ul id="history"><li class="small">None yet</li></ul>
+  </section>
+</main>
+<script src="led.js"></script>
+<script>
+const COLORS = ["#ff80b0", "#ff2850", "#ffffff", "#ffc040", "#40e0ff", "#60ff80", "#b080ff"];
+const HEADERS = { "X-Lovenote": "1" };
+const $ = (id) => document.getElementById(id);
+let color = COLORS[0], fit = "fill", photo = null, previewTimer = null, sending = false, nowShown;
+const BLANK = { width: 64, height: 32, frames: [{ pixels: new Uint8Array(64 * 32 * 3), ms: 1000 }] };
+const nowLed = new Led.Panel($("now-panel").querySelector(".screen"), "The note on the panel");
+const previewLed = new Led.Panel($("preview").querySelector(".screen"), "Preview of the note");
+nowLed.show(BLANK); previewLed.show(BLANK);
+const empty = (id, on) => { $(id).querySelector(".empty").hidden = !on; };
+
+for (const value of COLORS) {
+  const button = document.createElement("button");
+  button.className = "swatch"; button.style.background = value; button.setAttribute("aria-label", `Color ${value}`);
+  button.setAttribute("aria-pressed", value === color);
+  button.onclick = () => { color = value; for (const b of $("colors").children) b.setAttribute("aria-pressed", b === button); schedulePreview(); };
+  $("colors").append(button);
+}
+document.querySelector(".pick").onclick = () => $("photo").click();
+$("photo").onchange = () => { photo = $("photo").files[0] || null; showPhotoControls(); schedulePreview(); };
+$("remove-photo").onclick = () => { photo = null; $("photo").value = ""; showPhotoControls(); schedulePreview(); };
+for (const button of document.querySelectorAll("[data-fit]")) {
+  button.onclick = () => { fit = button.dataset.fit; for (const b of document.querySelectorAll("[data-fit]")) b.setAttribute("aria-pressed", b === button); schedulePreview(); };
+}
+$("text").oninput = () => { $("chars").textContent = $("text").value.length; schedulePreview(); };
+
+function showPhotoControls() {
+  $("remove-photo").hidden = !photo; $("fit-row").hidden = !photo;
+  document.querySelector(".pick").textContent = photo ? "Change photo" : "Add a photo";
+}
+
+function form() {
+  const data = new FormData();
+  data.append("text", $("text").value); data.append("color", color); data.append("fit", fit);
+  if (photo) data.append("photo", photo);
+  return data;
+}
+
+function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(preview, 350); }
+
+async function preview() {
+  if (!$("text").value.trim() && !photo) { previewLed.show(BLANK); empty("preview", true); $("preview-note").hidden = true; return; }
+  const response = await fetch("api/preview", { method: "POST", body: form(), headers: HEADERS });
+  if (!response.ok) { $("preview-note").hidden = false; $("preview-note").className = "error"; $("preview-note").textContent = (await response.json()).error; return; }
+  previewLed.show(Led.parse(await response.arrayBuffer())); empty("preview", false);
+  const dropped = decodeURIComponent(response.headers.get("X-Dropped") || "");
+  $("preview-note").hidden = !dropped; $("preview-note").className = "small";
+  $("preview-note").textContent = dropped ? `The panel cannot show ${dropped}, so it is left out.` : "";
+}
+
+$("send").onclick = async () => {
+  if (sending) return;
+  sending = true; $("send").disabled = true; $("message").className = "small"; $("message").textContent = "Sending…";
+  try {
+    const response = await fetch("api/send", { method: "POST", body: form(), headers: HEADERS });
+    const answer = await response.json();
+    if (!response.ok) throw new Error(answer.error);
+    $("message").className = "ok"; $("message").textContent = "Sent ♥ It stays on the panel until it is marked as seen.";
+    $("text").value = ""; $("chars").textContent = "0"; photo = null; $("photo").value = ""; showPhotoControls(); preview();
+    refresh();
+  } catch (error) {
+    $("message").className = "error"; $("message").textContent = error.message;
+  } finally { sending = false; $("send").disabled = false; }
+};
+
+$("clear").onclick = async () => {
+  if (!confirm("Take the note off the panel? It will not count as seen.")) return;
+  const response = await fetch("api/clear", { method: "POST", headers: HEADERS });
+  if (!response.ok) alert((await response.json()).error);
+  refresh();
+};
+
+const when = (seconds) => {
+  const date = new Date(seconds * 1000), today = new Date().toDateString() === date.toDateString();
+  return date.toLocaleString([], today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+};
+const label = (note) => note.text || (note.photo ? "📷 Photo" : "Note");
+
+async function refresh() {
+  const { current, history } = await (await fetch("api/notes")).json();
+  if (current) {
+    if (nowShown !== current.id) {
+      nowShown = current.id;
+      Led.load(`api/notes/${current.id}.frames`).then(({ frames }) => { if (nowShown === current.id) { nowLed.show(frames); empty("now-panel", false); } }).catch(() => {});
+    }
+    $("now-status").textContent = current.again ? "An earlier note is on the panel again" : `Sent ${when(current.sent_at)}, not seen yet`;
+  } else {
+    if (nowShown !== null) { nowShown = null; nowLed.show(BLANK); empty("now-panel", true); }
+    const last = history[0];
+    $("now-status").textContent = last?.outcome === "seen" ? `Your last note was seen ${when(last.ended_at)} ♥` : "No note on the panel";
+  }
+  $("clear").hidden = !current;
+  $("history").innerHTML = "";
+  if (!history.length) $("history").innerHTML = '<li class="small">None yet</li>';
+  for (const note of history) {
+    const li = document.createElement("li");
+    const what = document.createElement("span"); what.className = "what"; what.textContent = label(note);
+    const status = document.createElement("span"); status.className = "when";
+    status.textContent = note.outcome === "seen" ? `seen ${when(note.ended_at)}` : `${note.outcome}, sent ${when(note.sent_at)}`;
+    li.append(what, status); $("history").append(li);
+  }
+}
+refresh(); setInterval(refresh, 15000);
+
+for (const tab of ["note", "design"]) {
+  $(`tab-${tab}`).onclick = () => {
+    for (const other of ["note", "design"]) {
+      $(`tab-${other}`).setAttribute("aria-selected", other === tab);
+      $(`${other}-form`).hidden = other !== tab;
+      $(`${other}-form`).style.display = other === tab ? "grid" : "none";
+    }
+    $("message").textContent = "";
+    localStorage.setItem("lovenote-tab", tab);
+  };
+}
+if (localStorage.getItem("lovenote-tab") === "design") $("tab-design").click();
+window.loveNote = { refresh, when, HEADERS, COLORS, BLANK };
+</script>
+<script src="editor.js"></script>
+</body>
+</html>

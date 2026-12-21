@@ -8,6 +8,7 @@ dependencies = ["flask>=3.1", "pillow>=11"]
 
 [project.scripts]
 retroboard = "retroboard.__main__:main"
+retroboard-lovenote = "retroboard.lovenote.__main__:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.9"]

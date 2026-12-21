@@ -1,0 +1,20 @@
+[Unit]
+Description=Love notes for the Tronbyt panel
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=lovenote
+Group=lovenote
+# Set --device to the Tronbyt device ID. The key file holds that device's API key.
+ExecStart=/opt/lovenote/bin/retroboard-lovenote --device CHANGE-ME --key-file /etc/lovenote/tronbyt-key --data /var/lib/lovenote
+StateDirectory=lovenote
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target
